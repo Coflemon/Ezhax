@@ -128,6 +128,15 @@ all 54. Go-based entries are marked `heavy` and are skipped with `--no-heavy`.
 
 `list`, `check` and `--dry-run` also work on any Linux or macOS box, for inspection.
 
+## Tests
+
+The suite is fully offline: it stubs `pkg`, intercepts every install command and runs in a
+throwaway `HOME`, so no phone, network or real packages are needed.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Known limits
 
 - Not every tool is installable forever: upstream projects rename packages, drop Python

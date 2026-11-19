@@ -483,6 +483,23 @@ class Ezhax:
                 self.ui.fail(f"{package} - {kind}-based tools will be skipped")
                 self.broken_toolchains.add(kind)
 
+    def describe_action(self, tool: Tool) -> str:
+        """What install_tool would execute, in readable form (used by --dry-run)."""
+        if tool.kind == "pkg":
+            return f"pkg install -y {' / '.join(tool.ref.split('|'))}"
+        if tool.kind == "pip":
+            upgrade = " --upgrade" if self.plan.update else ""
+            return f"pip install{upgrade} {tool.ref}"
+        if tool.kind == "gitpip":
+            return f"git clone {tool.git_url} -> {self.plan.git_dir / tool.id}"
+        if tool.kind == "go":
+            return f"go install {tool.ref}@latest"
+        if tool.kind == "npm":
+            return f"npm install -g {tool.ref}"
+        if tool.kind == "gem":
+            return f"gem install --no-document {tool.ref}"
+        return f"{tool.kind} {tool.ref}"
+
     def install_tools(self, wanted) -> None:
         self.ui.head(f"Installing {len(wanted)} tools")
         total = len(wanted)
@@ -498,7 +515,7 @@ class Ezhax:
                 continue
             if self.plan.dry_run:
                 self.planned.append(tool.id)
-                self.ui.dim(f"would run: {tool.kind} {tool.ref}")
+                self.ui.dim(f"would run: {self.describe_action(tool)}")
                 continue
             if tool.kind in self.broken_toolchains:
                 self.ui.fail(f"{tool.id}: skipped, {tool.kind} toolchain unavailable")
