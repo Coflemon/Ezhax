@@ -54,22 +54,19 @@ class TermuxSandbox(unittest.TestCase):
         self.addCleanup(app.ui.close)
         return app
 
-    def patch_runner(self, app, fail=(), only_binaries=()):
-        """Record commands and emulate installs by dropping a binary on PATH."""
-        calls = []
+    def patch_runner(self, app, fail=()):
+        """Emulate installs: failure markers fail, everything else drops a binary on PATH."""
 
         def run(cmd, env=None, quiet=False, cwd=None):
-            calls.append(list(cmd))
             joined = " ".join(map(str, cmd))
             if any(marker in joined for marker in fail):
                 return 1
             tool = next((t for t in ezhax.TOOLS if t.id in joined or t.ref in joined), None)
-            if tool and tool.binary and (not only_binaries or tool.binary in only_binaries):
+            if tool and tool.binary:
                 self.write_exe(self.shim / tool.binary, "#!/bin/sh\nexit 0\n")
             return 0
 
         app.run = run
-        return calls
 
 
 class CatalogueTests(unittest.TestCase):
@@ -88,6 +85,11 @@ class CatalogueTests(unittest.TestCase):
             if tool.kind == "gitpip":
                 self.assertIn("::", tool.ref, tool.id)
                 self.assertTrue(tool.git_entry, tool.id)
+
+    def test_pkg_refs_are_single_package_names(self):
+        for tool in ezhax.TOOLS:
+            if tool.kind == "pkg":
+                self.assertNotIn("|", tool.ref, tool.id)
 
     def test_flags_are_known(self):
         for tool in ezhax.TOOLS:
@@ -147,22 +149,14 @@ class InstallTests(TermuxSandbox):
         self.assertIn("failed (2)", report)
         self.assertIn("sherlock", report)
 
-    def test_pkg_tries_alternative_names(self):
-        app = self.make_app(no_deps=True, only=("exiftool",))
-        seen = []
+    def test_pkg_install_checks_the_binary(self):
+        app = self.make_app()
+        tool = ezhax.Tool("demo", "utils", "pkg", "demo-pkg", "ezhax-demo-binary", "", "demo entry")
+        app.run = lambda cmd, env=None, quiet=False, cwd=None: 0
+        self.assertEqual(app.install_tool(tool), 1)  # apt said ok, binary absent
 
-        def run(cmd, env=None, quiet=False, cwd=None):
-            seen.append(cmd[-1])
-            if cmd[-1] == "perl-image-exiftool":
-                return 1  # first candidate does not exist in this "repo"
-            if cmd[-1] == "exiftool":
-                self.write_exe(self.shim / "exiftool", "#!/bin/sh\nexit 0\n")
-            return 0
-
-        app.run = run
-        self.assertEqual(app.install(), 0)
-        self.assertEqual(seen[:2], ["perl-image-exiftool", "exiftool"])
-        self.assertEqual(app.installed, ["exiftool"])
+        self.write_exe(self.shim / "ezhax-demo-binary", "#!/bin/sh\nexit 0\n")
+        self.assertEqual(app.install_tool(tool), 0)
 
     def test_no_deps_marks_missing_toolchains(self):
         app = self.make_app(no_deps=True, only=("subfinder",))

@@ -43,9 +43,9 @@ cd ezhax
 python ezhax.py
 ```
 
-That is all. Ezhax installs its own prerequisites (`python`, `git`, `curl`, `nmap`,
-`whois`, `dnsutils`, `exiftool`, ...), the prebuilt Python wheels that would otherwise
-need a C compiler on-device, and then every tool in the default set.
+That is all. Ezhax installs its own prerequisites (`python`, `python-pip`, `git`, `curl`,
+`nmap`, `whois`, `dnsutils`, `exiftool`, ...), the prebuilt Python wheels that would
+otherwise need a C compiler on-device, and then every tool in the default set.
 
 Optional: install it as the `ezhax` command.
 
@@ -94,14 +94,17 @@ ezhax install --dry-run               # see the plan first
 | `username` | sherlock, maigret, socialscan, blackbird |
 | `email` | holehe, h8mail, theHarvester, ghunt, mosint, emailrep |
 | `phone` | ignorant, phoneinfoga |
-| `domain` | nmap, whois, dig, wafw00f, dnsrecon, shodan, subfinder, assetfinder, httpx, nuclei, waybackurls, gau, amass, censys, waybackpy, sublist3r, fierce, knockpy, recon-ng, whatweb, wpscan, nikto, photon, cloudfail, spiderfoot, tor, proxychains |
+| `domain` | nmap, whois, dig, wafw00f, dnsrecon, shodan, subfinder, assetfinder, httpx, nuclei, waybackurls, gau, amass, censys, waybackpy, sublist3r, fierce, knockpy, recon-ng, whatweb, wpscan, photon, cloudfail, spiderfoot, tor, proxychains |
 | `social` | instaloader, osintgram, toutatis, telepathy, snscrape, twscrape |
 | `metadata` | exiftool, metagoofil, mat2, strings |
 | `utils` | googler, ddgr, ipinfo, gitleaks, trufflehog |
 
-54 entries in total; 24 install by default. The other 30 are marked `optional` (they break
+53 entries in total; 24 install by default. The other 29 are marked `optional` (they break
 often, need API keys, or need a login) and only run with `--full`; that brings the set to
-all 54. Go-based entries are marked `heavy` and are skipped with `--no-heavy`.
+all 53. Go-based entries are marked `heavy` and are skipped with `--no-heavy`.
+
+Two Termux packages name their binary differently from the package: `binutils` provides
+`gstrings`, and `proxychains-ng` provides `proxychains4`. Ezhax checks for the real names.
 
 ## How it works
 

@@ -34,7 +34,8 @@ CATEGORIES = ("username", "email", "phone", "domain", "social", "metadata", "uti
 
 # Packages every install needs, and Termux prebuilt wheels so pip does not have
 # to compile C extensions on the phone.
-BASE_PKGS = ("python", "git", "curl", "wget", "jq", "tar", "unzip", "ca-certificates", "openssl", "ripgrep")
+# Termux ships pip as its own package; "python" alone has no pip module.
+BASE_PKGS = ("python", "python-pip", "git", "curl", "wget", "jq", "tar", "unzip", "ca-certificates", "openssl", "ripgrep")
 PY_HELPER_PKGS = ("python-cryptography", "python-lxml", "python-numpy", "python-pillow")
 
 # kind -> (binary needed, Termux package that provides it, version command)
@@ -96,7 +97,7 @@ TOOLS = (
     # --- domains & network ---------------------------------------------------
     Tool("nmap", "domain", "pkg", "nmap", "nmap", "", "Port and service scanner"),
     Tool("whois", "domain", "pkg", "whois", "whois", "", "Domain/IP registration records"),
-    Tool("dnsutils", "domain", "pkg", "dnsutils|bind-utils", "dig", "", "dig/nslookup/host DNS lookups"),
+    Tool("dnsutils", "domain", "pkg", "dnsutils", "dig", "", "dig/nslookup/host DNS lookups"),
     Tool("wafw00f", "domain", "pip", "wafw00f", "wafw00f", "", "Detect which WAF protects a site"),
     Tool("dnsrecon", "domain", "pip", "dnsrecon", "dnsrecon", "", "DNS enumeration and zone transfer checks"),
     Tool("shodan", "domain", "pip", "shodan", "shodan", "", "Shodan CLI (needs API key)"),
@@ -115,12 +116,11 @@ TOOLS = (
     Tool("recon-ng", "domain", "pip", "recon-ng", "recon-ng", "optional", "Modular recon framework (metasploit-style)"),
     Tool("whatweb", "domain", "gem", "whatweb", "whatweb", "optional", "Fingerprint web technologies (needs ruby)"),
     Tool("wpscan", "domain", "gem", "wpscan", "wpscan", "optional", "WordPress scanner (needs ruby + API token for CVEs)"),
-    Tool("nikto", "domain", "pkg", "nikto", "nikto", "optional", "Web server scanner"),
     Tool("photon", "domain", "gitpip", "https://github.com/s0md3v/Photon::photon.py", "photon", "optional", "Fast web crawler that extracts OSINT"),
     Tool("cloudfail", "domain", "gitpip", "https://github.com/m0rtem/CloudFail::cloudfail.py", "cloudfail", "optional", "Find origin IPs behind Cloudflare"),
     Tool("spiderfoot", "domain", "gitpip", "https://github.com/smicallef/spiderfoot::sf.py", "spiderfoot", "heavy,optional", "Automated OSINT engine with web UI on :5001"),
     Tool("tor", "domain", "pkg", "tor", "tor", "optional", "Tor daemon for anonymous lookups"),
-    Tool("proxychains", "domain", "pkg", "proxychains-ng|proxychains", "proxychains", "optional", "Route tool traffic through Tor/SOCKS proxies"),
+    Tool("proxychains", "domain", "pkg", "proxychains-ng", "proxychains4", "optional", "Route tool traffic through Tor/SOCKS proxies"),
     # --- social media --------------------------------------------------------
     Tool("instaloader", "social", "pip", "instaloader", "instaloader", "", "Download Instagram profiles, posts, stories, metadata"),
     Tool("osintgram", "social", "gitpip", "https://github.com/Datalux/Osintgram::Osintgram.py", "osintgram", "optional", "Instagram OSINT shell (requires your login)"),
@@ -129,10 +129,10 @@ TOOLS = (
     Tool("snscrape", "social", "pip", "snscrape", "snscrape", "optional", "Scrape social posts (often breaks when sites change)"),
     Tool("twscrape", "social", "pip", "twscrape", "twscrape", "optional", "Twitter/X scraper (needs accounts in a pool)"),
     # --- metadata & files ----------------------------------------------------
-    Tool("exiftool", "metadata", "pkg", "perl-image-exiftool|exiftool", "exiftool", "", "Read/write EXIF and document metadata"),
+    Tool("exiftool", "metadata", "pkg", "exiftool", "exiftool", "", "Read/write EXIF and document metadata"),
     Tool("metagoofil", "metadata", "pip", "metagoofil", "metagoofil", "optional", "Extract metadata and authors from public docs"),
     Tool("mat2", "metadata", "pip", "mat2", "mat2", "optional", "Strip metadata from files"),
-    Tool("strings", "metadata", "pkg", "binutils", "strings", "optional", "Dump readable strings from binaries"),
+    Tool("strings", "metadata", "pkg", "binutils", "gstrings", "optional", "Dump readable strings from binaries (gstrings)"),
     # --- search & misc -------------------------------------------------------
     Tool("googler", "utils", "pip", "googler", "googler", "", "Google search from the terminal"),
     Tool("ddgr", "utils", "pip", "ddgr", "ddgr", "", "DuckDuckGo search from the terminal"),
@@ -348,12 +348,9 @@ class Ezhax:
     # -- installers ----------------------------------------------------------
     def install_tool(self, tool: Tool) -> int:
         if tool.kind == "pkg":
-            # Termux occasionally renames packages; try every candidate name.
-            for candidate in tool.ref.split("|"):
-                rc = self.run(["pkg", "install", "-y", candidate], env=PKG_ENV, quiet=True)
-                if rc == 0 and (not tool.binary or self.have(tool.binary)):
-                    return 0
-            return 1
+            rc = self.run(["pkg", "install", "-y", tool.ref], env=PKG_ENV, quiet=True)
+            # apt can exit 0 while the binary still is not on PATH; verify it.
+            return 0 if rc == 0 and (not tool.binary or self.have(tool.binary)) else 1
         if tool.kind == "pip":
             cmd = [sys.executable, "-m", "pip", "install", "--no-input", "--disable-pip-version-check"]
             if self.plan.update:
@@ -486,7 +483,7 @@ class Ezhax:
     def describe_action(self, tool: Tool) -> str:
         """What install_tool would execute, in readable form (used by --dry-run)."""
         if tool.kind == "pkg":
-            return f"pkg install -y {' / '.join(tool.ref.split('|'))}"
+            return f"pkg install -y {tool.ref}"
         if tool.kind == "pip":
             upgrade = " --upgrade" if self.plan.update else ""
             return f"pip install{upgrade} {tool.ref}"
