@@ -9,7 +9,7 @@ httpx, ...) and a few npm/gem tools.
 
 Quick start (Termux):
     pkg install -y python git
-    git clone https://github.com/<you>/ezhax.git && cd ezhax
+    git clone https://github.com/Coflemon/ezhax.git && cd ezhax
     python ezhax.py
 
 Run "python ezhax.py --help" for every command and option.

@@ -38,7 +38,7 @@ On the phone, in Termux:
 
 ```bash
 pkg install -y python git
-git clone https://github.com/<your-user>/ezhax.git
+git clone https://github.com/Coflemon/ezhax.git
 cd ezhax
 python ezhax.py
 ```
