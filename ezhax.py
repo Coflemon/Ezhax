@@ -567,6 +567,32 @@ class Ezhax:
             self.wake_lock(False)
         return self.summary()
 
+    def tool_dirs(self):
+        """Where this run's binaries really landed.
+
+        pip writes console scripts next to the running interpreter - "$PREFIX/bin"
+        on Termux, ".venv/bin" when Ezhax runs from a virtualenv - while Go builds
+        and cloned-tool launchers go to ~/.local/bin.
+        """
+        pip_dir = Path(sys.executable).resolve().parent
+        dirs = []
+        for tool in TOOLS:
+            if tool.id in self.present and tool.binary:
+                found = shutil.which(tool.binary)
+                if not found:
+                    continue
+                directory = Path(found).resolve().parent
+            elif tool.id in self.installed or tool.id in self.planned:
+                # pkg, pip, npm and gem all write into the interpreter's own bin
+                # dir ($PREFIX/bin on Termux); only Go builds and cloned-tool
+                # launchers go to bin_dir.
+                directory = self.bin_dir if tool.kind in {"go", "gitpip"} else pip_dir
+            else:
+                continue
+            if directory not in dirs:
+                dirs.append(directory)
+        return dirs or [self.bin_dir]
+
     def summary(self) -> int:
         plan, ui = self.plan, self.ui
         ui.head("Summary")
@@ -582,7 +608,7 @@ class Ezhax:
             ui.plain(f"  {ui.paint('2', 'Retry just those:')} ezhax --only {','.join(self.failed)}")
             ui.plain(f"  {ui.paint('2', 'Log:')} {ui.log_path}")
         ui.plain("")
-        ui.dim(f"Find tools:  ls {self.bin_dir}   |   ezhax check")
+        ui.dim(f"Find tools:  ls {' '.join(str(path) for path in self.tool_dirs())}   |   ezhax check")
         ui.dim("Usage rules: use these only for lawful, authorised research.")
 
         lines = [
