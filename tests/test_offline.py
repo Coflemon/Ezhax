@@ -200,6 +200,24 @@ class CliTests(TermuxSandbox):
             code = ezhax.main(["install", "--dry-run", "--dir", str(self.root / "cli")])
         self.assertEqual(code, 0)
 
+    def test_inspection_commands_do_not_create_install_directories(self):
+        requested_home = self.root / "inspection-home"
+        for command in ("list", "check"):
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = ezhax.main([command, "--dir", str(requested_home)])
+            self.assertEqual(code, 0)
+        self.assertFalse(requested_home.exists())
+        self.assertFalse((self.root / ".local" / "bin").exists())
+
+    def test_unknown_tool_ids_are_rejected(self):
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            with self.assertRaises(SystemExit) as raised:
+                ezhax.main(["--only", "shrelock"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("unknown tool id(s): shrelock", stderr.getvalue())
+        self.assertFalse((self.root / "osint").exists())
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

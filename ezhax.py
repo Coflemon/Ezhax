@@ -173,20 +173,23 @@ class Plan:
 
 
 class Ui:
-    """Console output that is mirrored, minus colours, into the log file."""
+    """Console output mirrored, minus colours, to the log when enabled."""
 
-    def __init__(self, log_path: Path):
+    def __init__(self, log_path: Path, enabled: bool = True):
         self.log_path = log_path
         self.color = bool(sys.stdout.isatty()) and not os.environ.get("NO_COLOR")
-        self._log = open(log_path, "a", encoding="utf-8")
+        self._log = open(log_path, "a", encoding="utf-8") if enabled else None
 
     def close(self) -> None:
-        self._log.close()
+        if self._log is not None:
+            self._log.close()
 
     def paint(self, code: str, text: str) -> str:
         return f"\033[{code}m{text}\033[0m" if self.color else text
 
     def log(self, message: str = "") -> None:
+        if self._log is None:
+            return
         self._log.write(ANSI_RE.sub("", message) + "\n")
         self._log.flush()
 
@@ -212,13 +215,14 @@ class Ui:
 
 
 class Ezhax:
-    def __init__(self, plan: Plan):
+    def __init__(self, plan: Plan, inspection: bool = False):
         self.plan = plan
         self.bin_dir = Path.home() / ".local" / "bin"
-        for directory in (plan.log_dir, plan.git_dir, self.bin_dir):
-            directory.mkdir(parents=True, exist_ok=True)
+        if not inspection:
+            for directory in (plan.log_dir, plan.git_dir, self.bin_dir):
+                directory.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        self.ui = Ui(plan.log_dir / f"ezhax-{stamp}.log")
+        self.ui = Ui(plan.log_dir / f"ezhax-{stamp}.log", enabled=not inspection)
         self.installed: list[str] = []
         self.present: list[str] = []
         self.failed: list[str] = []
@@ -676,6 +680,8 @@ def main(argv=None) -> int:
 
     known_ids = {tool.id for tool in TOOLS}
     unknown_ids = [name for name in (*args.only, *args.skip) if name not in known_ids]
+    if unknown_ids:
+        parser.error(f"unknown tool id(s): {', '.join(unknown_ids)}")
 
     home = Path(args.dir).expanduser() if args.dir else Path(os.environ.get("EZHAX_HOME") or "~/osint").expanduser()
     plan = Plan(
@@ -690,10 +696,8 @@ def main(argv=None) -> int:
         update=args.command == "update",
         dry_run=args.dry_run,
     )
-    app = Ezhax(plan)
+    app = Ezhax(plan, inspection=args.command in {"list", "check"})
     try:
-        if unknown_ids:
-            app.ui.warn(f"unknown tool id(s) ignored: {', '.join(unknown_ids)}")
         if args.command == "list":
             return app.list_tools()
         if args.command == "check":

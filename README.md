@@ -129,7 +129,8 @@ Two Termux packages name their binary differently from the package: `binutils` p
 - Disk space and patience: Go-based tools compile on the device and are the slow part.
   Run `--no-heavy` if you are in a hurry.
 
-`list`, `check` and `--dry-run` also work on any Linux or macOS box, for inspection.
+`list`, `check` and `--dry-run` also work on any Linux or macOS box, for inspection. The
+`list` and `check` commands do not create install directories or log files.
 
 ## Tests
 
