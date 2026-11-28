@@ -38,7 +38,8 @@ class TermuxSandbox(unittest.TestCase):
             {
                 "HOME": str(self.root),
                 "PREFIX": str(self.root / "usr"),
-                "PATH": f"{self.shim}{os.pathsep}{os.environ.get('PATH', '')}",
+                # Keep host-installed toolchains from changing the sandbox's behavior.
+                "PATH": str(self.shim),
             },
         )
         patcher.start()
